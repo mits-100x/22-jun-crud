@@ -1,19 +1,18 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
-const { SignupSchema, SigninSchema, CreateSubaccountSchema, CreateTodoSchema } = require("./types");
+const { Pool } = require("pg");
 
-let CURRENT_USER_ID = 1;
-let SUB_ACCOUNT_ID = 1;
-let TODO_ID = 1;
-const USERS = [];
-const TODOS = [];
-const SUB_ACCOUNTS = [];
+const pool = new Pool({
+    connectionString: ""
+})
+
+const { SignupSchema, SigninSchema, CreateSubaccountSchema, CreateTodoSchema } = require("./types");
 
 const app = express()
 
 app.use(express.json())
 
-app.post("/signup", (req, res) => {
+app.post("/signup", async (req, res) => {
     const {success, data} = SignupSchema.safeParse(req.body);
 
     if (!success) {
@@ -22,19 +21,21 @@ app.post("/signup", (req, res) => {
         })
     }
 
-    const userExists = USERS.find(x => x.username === data.username);
+    console.log("SELECT * FROM users where username='" + data.username + "'");
+    const userExistsResponse = await pool.query("SELECT * FROM users where username='" + data.username + "'")
 
-    if (userExists) {
+    if (userExistsResponse.rows.length != 0) {
         return res.status(411).json({
             message: "User with this username already exists"
         })
     }
 
+    console.log("INSERT INTO users (username, password) VALUES (" + data.username + "," + data.password + ") RETURNING id;");
+    const response = await pool.query("INSERT INTO users (username, password) VALUES ('" + data.username + "','" + data.password + "') RETURNING id;");
+    console.log(response);
 
-    USERS.push({username: data.username, password: data.password, id: CURRENT_USER_ID.toString()});
-    CURRENT_USER_ID++;
     res.json({
-        id: CURRENT_USER_ID - 1
+        id: response.rows[0].id
     })
 })
 
